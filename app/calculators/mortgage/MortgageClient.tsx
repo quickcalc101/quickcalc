@@ -1,116 +1,60 @@
-'use client'
-import { useState } from 'react'
-import CalculatorLayout from '@/components/CalculatorLayout'
+"use client"
+import { useState } from "react"
+import CalculatorLayout from "@/components/CalculatorLayout"
+import { gbp, Field, SelectField, CalcButton, BigResult, Divider, ResultRow } from "@/components/CalcUI"
 
-function calcMortgage(price: number, deposit: number, rate: number, termYears: number) {
+const ACCENT = "#3b82f6"
+
+function run(price: number, deposit: number, rate: number, years: number) {
   const principal = price - deposit
-  const monthlyRate = rate / 100 / 12
-  const n = termYears * 12
-  const monthly =
-    monthlyRate === 0
-      ? principal / n
-      : (principal * monthlyRate * Math.pow(1 + monthlyRate, n)) /
-        (Math.pow(1 + monthlyRate, n) - 1)
-  const totalRepayable = monthly * n
-  return {
-    monthly: Math.round(monthly),
-    totalRepayable: Math.round(totalRepayable),
-    totalInterest: Math.round(totalRepayable - principal),
-    principal,
-    ltv: Math.round((principal / price) * 100),
-  }
+  const r = rate / 100 / 12
+  const n = years * 12
+  const monthly = r === 0 ? principal / n : (principal * r * Math.pow(1+r,n)) / (Math.pow(1+r,n)-1)
+  const total = monthly * n
+  return { monthly, total, interest: total - principal, principal, ltv: (principal / price) * 100 }
 }
 
-const fmt = (n: number) => `£${n.toLocaleString('en-GB')}`
+const termOpts = [10,15,20,25,30,35].map(y => ({ value: String(y), label: y + " years" }))
 
 export default function MortgageClient() {
-  const [price, setPrice] = useState('')
-  const [deposit, setDeposit] = useState('')
-  const [rate, setRate] = useState('')
-  const [term, setTerm] = useState('25')
-  const [result, setResult] = useState<ReturnType<typeof calcMortgage> | null>(null)
-
-  function calculate() {
-    const p = parseFloat(price.replace(/,/g, ''))
-    const d = parseFloat(deposit.replace(/,/g, ''))
-    const r = parseFloat(rate)
-    const t = parseInt(term)
-    if (!p || !d || !r || !t || d >= p) return
-    setResult(calcMortgage(p, d, r, t))
-  }
+  const [price,   setPrice]   = useState("")
+  const [deposit, setDeposit] = useState("")
+  const [rate,    setRate]    = useState("")
+  const [term,    setTerm]    = useState("25")
+  const [res, setRes] = useState<ReturnType<typeof run> | null>(null)
 
   return (
     <CalculatorLayout
-      title="UK Mortgage Repayment Calculator"
-      description="Calculate your monthly repayments and total cost of borrowing for a UK repayment mortgage."
+      title="Mortgage Repayment Calculator"
+      description="Calculate monthly repayments and total borrowing cost for a UK repayment mortgage."
+      accent={ACCENT}
+      result={res ? (
+        <>
+          <BigResult label="Monthly Repayment" value={gbp(res.monthly)} color={ACCENT} />
+          <Divider />
+          <ResultRow label="Loan Amount"    value={gbp(res.principal)} />
+          <ResultRow label="Total Repaid"   value={gbp(res.total)} />
+          <ResultRow label="Total Interest" value={gbp(res.interest)} red />
+          <ResultRow label="LTV Ratio"      value={res.ltv.toFixed(1) + "%"} />
+        </>
+      ) : undefined}
       explainer={
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800 mb-2">How are mortgage repayments calculated?</h2>
-          <p>Monthly repayments use the standard amortisation formula, spreading interest across the full term. A higher deposit lowers your Loan-to-Value (LTV) ratio, which typically gives you access to better interest rates.</p>
-          <p className="mt-2">This calculator assumes a repayment mortgage. Interest-only mortgages work differently — you only repay the capital at the end of the term.</p>
-        </div>
+        <>
+          <h3 style={{ fontFamily: "Syne,sans-serif", fontWeight: 700, marginBottom: "0.5rem" }}>How are repayments calculated?</h3>
+          <p>Monthly repayments use the standard amortisation formula, spreading capital and interest over the full term. A lower LTV (bigger deposit) typically unlocks better rates. This calculator assumes a capital repayment mortgage, not interest-only.</p>
+        </>
       }
     >
-      <div className="space-y-4">
-        {[
-          { label: 'Property Price (£)', value: price, set: setPrice, placeholder: '250000' },
-          { label: 'Deposit (£)', value: deposit, set: setDeposit, placeholder: '50000' },
-          { label: 'Annual Interest Rate (%)', value: rate, set: setRate, placeholder: '4.5' },
-        ].map((f) => (
-          <div key={f.label}>
-            <label className="block text-sm font-medium text-gray-700 mb-1">{f.label}</label>
-            <input
-              type="number"
-              value={f.value}
-              onChange={(e) => f.set(e.target.value)}
-              placeholder={f.placeholder}
-              className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-        ))}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Mortgage Term (years)</label>
-          <select
-            value={term}
-            onChange={(e) => setTerm(e.target.value)}
-            className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          >
-            {[10, 15, 20, 25, 30, 35].map((y) => (
-              <option key={y} value={y}>{y} years</option>
-            ))}
-          </select>
-        </div>
-        <button
-          onClick={calculate}
-          className="w-full bg-emerald-600 text-white font-semibold py-3 rounded-lg hover:bg-emerald-700 transition-colors"
-        >
-          Calculate
-        </button>
+      <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+        <Field label="Property Price (£)" value={price}   onChange={setPrice}   placeholder="250000" accent={ACCENT} />
+        <Field label="Deposit (£)"        value={deposit} onChange={setDeposit} placeholder="50000"  accent={ACCENT} />
+        <Field label="Interest Rate (%)"       value={rate}    onChange={setRate}    placeholder="4.5"    accent={ACCENT} />
+        <SelectField label="Mortgage Term" value={term} onChange={setTerm} options={termOpts} />
+        <CalcButton label="Calculate Repayments" color={ACCENT} onClick={() => {
+          const p = parseFloat(price), d = parseFloat(deposit), r = parseFloat(rate), t = parseInt(term)
+          if (p && d && r && t && d < p) setRes(run(p,d,r,t))
+        }} />
       </div>
-
-      {result && (
-        <div className="mt-6 space-y-3">
-          <div className="bg-emerald-50 rounded-xl p-4 text-center">
-            <p className="text-sm text-emerald-700 font-medium">Monthly Repayment</p>
-            <p className="text-4xl font-bold text-emerald-600 mt-1">{fmt(result.monthly)}</p>
-          </div>
-          <div className="divide-y divide-gray-100 rounded-xl border border-gray-100 overflow-hidden">
-            {[
-              { label: 'Loan Amount', value: fmt(result.principal), red: false },
-              { label: 'Total Repayable', value: fmt(result.totalRepayable), red: false },
-              { label: 'Total Interest', value: fmt(result.totalInterest), red: true },
-              { label: 'Loan-to-Value (LTV)', value: `${result.ltv}%`, red: false },
-            ].map((row) => (
-              <div key={row.label} className="flex justify-between px-4 py-3 bg-white text-sm">
-                <span className="text-gray-600">{row.label}</span>
-                <span className={row.red ? 'text-red-500 font-medium' : 'font-medium text-gray-900'}>
-                  {row.value}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </CalculatorLayout>
   )
 }

@@ -1,125 +1,84 @@
-'use client'
-import { useState } from 'react'
-import CalculatorLayout from '@/components/CalculatorLayout'
+"use client"
+import { useState } from "react"
+import CalculatorLayout from "@/components/CalculatorLayout"
+import { gbp, Field, CalcButton, BigResult, Divider, ResultRow } from "@/components/CalcUI"
 
-type BuyerType = 'first-time' | 'home-mover' | 'additional'
+const ACCENT = "#8b5cf6"
+type Buyer = "first-time" | "home-mover" | "additional"
 
-function calcSDLT(price: number, buyerType: BuyerType) {
-  const surcharge = buyerType === 'additional' ? 0.03 : 0
+function run(price: number, buyer: Buyer) {
+  const surcharge = buyer === "additional" ? 0.03 : 0
+  let tax = 0
+  const rows: { label: string; amount: number }[] = []
 
-  let bands: Array<{ label: string; rate: number; amount: number }>
-
-  if (buyerType === 'first-time' && price <= 625000) {
-    bands = [
-      { label: '0% (up to £425,000)', rate: 0, amount: 0 },
-      { label: '5% (£425,001–£625,000)', rate: 0.05, amount: Math.round(Math.max(0, Math.min(price, 625000) - 425000) * 0.05) },
-    ]
+  if (buyer === "first-time" && price <= 625000) {
+    const amt = Math.round(Math.max(0, Math.min(price, 625000) - 425000) * 0.05)
+    if (amt > 0) rows.push({ label: "5% on £425k–£625k", amount: amt })
+    tax = amt
   } else {
-    const thresholds = [
-      { from: 0, to: 250000, rate: 0 + surcharge },
-      { from: 250000, to: 925000, rate: 0.05 + surcharge },
-      { from: 925000, to: 1500000, rate: 0.10 + surcharge },
+    for (const b of [
+      { from: 0,       to: 250000,   rate: 0.00 + surcharge },
+      { from: 250000,  to: 925000,   rate: 0.05 + surcharge },
+      { from: 925000,  to: 1500000,  rate: 0.10 + surcharge },
       { from: 1500000, to: Infinity, rate: 0.12 + surcharge },
-    ]
-    bands = thresholds.map((t) => {
-      const taxable = Math.max(0, Math.min(price, t.to === Infinity ? price : t.to) - t.from)
-      return {
-        label: `${(t.rate * 100).toFixed(0)}% on £${t.from.toLocaleString()}${t.to === Infinity ? '+' : '–£' + t.to.toLocaleString()}`,
-        rate: t.rate,
-        amount: Math.round(taxable * t.rate),
-      }
-    })
+    ]) {
+      const slice = Math.max(0, Math.min(price, b.to === Infinity ? price : b.to) - b.from)
+      const amt = Math.round(slice * b.rate)
+      if (amt > 0) rows.push({ label: (b.rate * 100).toFixed(0) + "% band", amount: amt })
+      tax += amt
+    }
   }
-
-  const tax = bands.reduce((sum, b) => sum + b.amount, 0)
-  return { tax, bands: bands.filter((b) => b.amount > 0), effectiveRate: price > 0 ? ((tax / price) * 100).toFixed(2) : '0' }
+  return { tax, rows, effective: price > 0 ? ((tax / price) * 100).toFixed(2) : "0" }
 }
 
-const fmt = (n: number) => `£${n.toLocaleString('en-GB')}`
+const buyerOpts: { value: Buyer; label: string }[] = [
+  { value: "first-time", label: "First-Time Buyer" },
+  { value: "home-mover", label: "Home Mover" },
+  { value: "additional", label: "Additional Property / Buy-to-Let" },
+]
 
 export default function StampDutyClient() {
-  const [price, setPrice] = useState('')
-  const [buyerType, setBuyerType] = useState<BuyerType>('first-time')
-  const [result, setResult] = useState<ReturnType<typeof calcSDLT> | null>(null)
-
-  function calculate() {
-    const p = parseFloat(price.replace(/,/g, ''))
-    if (!p || p <= 0) return
-    setResult(calcSDLT(p, buyerType))
-  }
+  const [price, setPrice] = useState("")
+  const [buyer, setBuyer] = useState<Buyer>("first-time")
+  const [res, setRes] = useState<ReturnType<typeof run> | null>(null)
 
   return (
     <CalculatorLayout
-      title="Stamp Duty Calculator (SDLT) 2024"
-      description="Calculate how much stamp duty land tax you'll pay on your property purchase in England."
+      title="Stamp Duty Calculator (SDLT)"
+      description="Calculate how much stamp duty land tax you will pay on a property purchase in England."
+      accent={ACCENT}
+      result={res ? (
+        <>
+          <BigResult label="Stamp Duty to Pay" value={gbp(res.tax)} sub={"Effective rate: " + res.effective + "%"} color={ACCENT} />
+          {res.rows.length > 0 && <><Divider />{res.rows.map((r,i) => <ResultRow key={i} label={r.label} value={gbp(r.amount)} />)}</>}
+          {res.tax === 0 && <p style={{ textAlign:"center", color:"#10b981", fontSize:"0.875rem", marginTop:"0.75rem" }}>No stamp duty to pay ✔</p>}
+        </>
+      ) : undefined}
       explainer={
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800 mb-2">How is stamp duty calculated?</h2>
-          <p>SDLT is charged in bands — you pay a different rate on each portion of the price, not a flat rate on the whole amount. First-time buyers pay 0% on the first £425,000 (for purchases up to £625,000).</p>
-          <p className="mt-2">Additional property purchases (buy-to-let, second homes) attract a 3% surcharge on all bands.</p>
-        </div>
+        <>
+          <h3 style={{ fontFamily: "Syne,sans-serif", fontWeight: 700, marginBottom: "0.5rem" }}>How is stamp duty calculated?</h3>
+          <p>SDLT is charged in bands — you pay each rate only on the portion within that band. First-time buyers pay 0% on the first £425,000 for purchases up to £625,000. Additional properties attract a 3% surcharge on every band.</p>
+        </>
       }
     >
-      <div className="space-y-4">
+      <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+        <Field label="Property Price (£)" value={price} onChange={setPrice} placeholder="e.g. 300000" accent={ACCENT} />
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Property Price (£)</label>
-          <input
-            type="number"
-            value={price}
-            onChange={(e) => setPrice(e.target.value)}
-            placeholder="e.g. 300000"
-            className="w-full border border-gray-200 rounded-lg px-4 py-2.5 text-gray-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Buyer Type</label>
-          <div className="flex flex-col gap-2">
-            {[
-              { value: 'first-time', label: 'First-Time Buyer' },
-              { value: 'home-mover', label: 'Home Mover' },
-              { value: 'additional', label: 'Additional Property (Buy-to-Let / Second Home)' },
-            ].map((opt) => (
-              <label key={opt.value} className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="radio"
-                  name="buyerType"
-                  value={opt.value}
-                  checked={buyerType === opt.value}
-                  onChange={() => setBuyerType(opt.value as BuyerType)}
-                  className="accent-emerald-600"
-                />
-                <span className="text-sm text-gray-700">{opt.label}</span>
+          <label style={{ display:"block", fontSize:"0.85rem", fontWeight:600, color:"#374151", marginBottom:"0.5rem" }}>Buyer Type</label>
+          <div style={{ display:"flex", flexDirection:"column", gap:"0.5rem" }}>
+            {buyerOpts.map(o => (
+              <label key={o.value} style={{ display:"flex", alignItems:"center", gap:"0.65rem", cursor:"pointer", padding:"0.65rem 0.9rem", borderRadius:"9px", border: buyer===o.value ? "1.5px solid "+ACCENT : "1.5px solid #e5e7eb", background: buyer===o.value ? "#f5f3ff" : "#fff", fontSize:"0.9rem", color:"#374151" }}>
+                <input type="radio" name="buyer" value={o.value} checked={buyer===o.value} onChange={() => setBuyer(o.value)} style={{ accentColor: ACCENT }} />
+                {o.label}
               </label>
             ))}
           </div>
         </div>
-        <button
-          onClick={calculate}
-          className="w-full bg-emerald-600 text-white font-semibold py-3 rounded-lg hover:bg-emerald-700 transition-colors"
-        >
-          Calculate
-        </button>
+        <CalcButton label="Calculate Stamp Duty" color={ACCENT} onClick={() => {
+          const p = parseFloat(price)
+          if (p > 0) setRes(run(p, buyer))
+        }} />
       </div>
-
-      {result && (
-        <div className="mt-6 space-y-3">
-          <div className="bg-emerald-50 rounded-xl p-4 text-center">
-            <p className="text-sm text-emerald-700 font-medium">Stamp Duty to Pay</p>
-            <p className="text-4xl font-bold text-emerald-600 mt-1">{fmt(result.tax)}</p>
-            <p className="text-sm text-gray-500 mt-1">Effective rate: {result.effectiveRate}%</p>
-          </div>
-          {result.bands.length > 0 && (
-            <div className="divide-y divide-gray-100 rounded-xl border border-gray-100 overflow-hidden">
-              {result.bands.map((band, i) => (
-                <div key={i} className="flex justify-between px-4 py-3 bg-white text-sm">
-                  <span className="text-gray-600">{band.label}</span>
-                  <span className="font-medium text-gray-900">{fmt(band.amount)}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
     </CalculatorLayout>
   )
 }

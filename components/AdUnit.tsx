@@ -1,19 +1,21 @@
-'use client'
-// Swap the divs below with real AdSense units once approved
-export default function AdUnit({ slot }: { slot: 'sidebar' | 'leaderboard' }) {
-  if (slot === 'sidebar') {
-    return (
-      <div
-        className="w-full bg-gray-100 border border-dashed border-gray-300 rounded-lg flex items-center justify-center text-gray-400 text-xs"
-        style={{ minHeight: 250 }}
-      >
-        Ad — Sidebar
-      </div>
-    )
-  }
+export default function AdUnit({ slot }: { slot: "sidebar" | "leaderboard" }) {
   return (
-    <div className="w-full bg-gray-100 border border-dashed border-gray-300 rounded-lg flex items-center justify-center text-gray-400 text-xs h-20">
-      Ad — Leaderboard
+    <div style={{
+      width: "100%",
+      minHeight: slot === "sidebar" ? 280 : 90,
+      background: "#f3f4f6",
+      border: "1px dashed #d1d5db",
+      borderRadius: "12px",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      color: "#9ca3af",
+      fontSize: "0.7rem",
+      fontWeight: 600,
+      letterSpacing: "0.08em",
+      textTransform: "uppercase",
+    }}>
+      Advertisement
     </div>
   )
 }

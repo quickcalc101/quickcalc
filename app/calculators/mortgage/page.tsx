@@ -1,11 +1,7 @@
-import type { Metadata } from 'next'
-import MortgageClient from './MortgageClient'
-
+import type { Metadata } from "next"
+import MortgageClient from "./MortgageClient"
 export const metadata: Metadata = {
-  title: 'UK Mortgage Repayment Calculator',
-  description: 'Calculate your monthly mortgage payments and total interest for UK property purchases.',
+  title: "UK Mortgage Repayment Calculator",
+  description: "Calculate monthly mortgage repayments and total interest for a UK repayment mortgage.",
 }
-
-export default function MortgagePage() {
-  return <MortgageClient />
-}
+export default function Page() { return <MortgageClient /> }
